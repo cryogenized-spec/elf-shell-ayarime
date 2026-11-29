@@ -18,7 +18,8 @@
   },
   "background": {
     "scripts": [
-      "background.js"
+      "background.js",
+      "media-anchor/background.js"
     ]
   },
   "browser_specific_settings": {
@@ -37,12 +38,17 @@
     "sessions",
     "bookmarks",
     "history",
-    "nativeMessaging"
+    "nativeMessaging",
+    "scripting"
   ],
   "optional_host_permissions": [
     "https://*/*"
   ],
   "content_security_policy": {
     "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'"
+  },
+  "options_ui": {
+    "page": "media-anchor/options.html",
+    "open_in_tab": true
   }
 }

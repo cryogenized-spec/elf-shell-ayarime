@@ -7,7 +7,7 @@ const read=p=>fs.readFileSync(path.join(ROOT,p),"utf8");
 const manifest=JSON.parse(read("manifest.json"));
 assert.deepEqual([...manifest.permissions].sort(),["search","storage","theme"]);
 assert(!manifest.action?.default_popup,"no custom spelling toolbar popup");
-assert.deepEqual(manifest.background.scripts,["background.js"]);
+assert.deepEqual(manifest.background.scripts,["background.js","media-anchor/background.js"],"only reviewed background scripts; no retired spelling integration");
 assert(!manifest.content_scripts,"no injected spelling scripts");
 assert(!fs.existsSync(path.join(ROOT,"spelling")),"remove experimental bundled spelling resources");
 assert(!fs.existsSync(path.join(ROOT,"integration")),"remove old integration registration");
