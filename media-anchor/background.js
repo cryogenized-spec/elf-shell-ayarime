@@ -60,16 +60,20 @@
   function controller(api, sleep=ms=>new Promise(r=>setTimeout(r,ms))) {
     let anchor=null;
     async function remember(tab) {
-      if (tab?.id!==anchor || tab.incognito) return;
+      if (tab?.id!==anchor || tab.incognito || !(await api.storage.local.get(PREF))[PREF]?.enabled) return;
       const url=watchURL(tab.url);
       if(url) await api.storage.local.set({[LAST]:url});
     }
-    async function act(id, action, attempts=1) {
+    async function act(id, action, attempts=1, opening=false) {
       for(let i=0;i<attempts;i++){
-        if (!await api.permissions.contains(REQUIRED)) return {ok:false,error:"Media Anchor permission revoked"};
+        if (!await api.permissions.contains(REQUIRED) || !(await api.storage.local.get(PREF))[PREF]?.enabled) return {ok:false,error:"Media Anchor disabled or permission revoked"};
         let tab;
         try { tab=await api.tabs.get(id); } catch { return {ok:false,error:"Music tab closed"}; }
-        if(tab.incognito || !musicURL(tab.url)) return {ok:false,error:"Music tab navigated away"};
+        if(tab.incognito) return {ok:false,error:"Private tab excluded"};
+        if(!musicURL(tab.url)) {
+          if(opening && (!tab.url || tab.url==="about:blank") && i+1<attempts){await sleep(500);continue;}
+          return {ok:false,error:"Music tab navigated away"};
+        }
         let result;
         try {
           const rows=await api.scripting.executeScript({target:{tabId:id},func:pageAction,args:[action]});
@@ -89,19 +93,25 @@
       let target=pickTab(tabs,anchor);
       if(target) {
         anchor=target.id; await remember(target);
-        return act(anchor,action,8);
+        const existing=await act(anchor,action,8);
+        if(action!=="play-pause" || !existing.retry) return existing;
+        const last=watchURL((await api.storage.local.get(LAST))[LAST]);
+        const live=await api.tabs.get(anchor);
+        if(!last || live.incognito || !musicURL(live.url) || watchURL(live.url)) return existing;
+        await api.tabs.update(anchor,{url:last});
+        return act(anchor,"play",20,true);
       }
       if(action!=="play-pause") return {ok:false,error:"No YouTube Music tab; press P1 first"};
       // Let the service restore its own queue first; use a stored watch URL only if it cannot.
       const last=watchURL((await api.storage.local.get(LAST))[LAST]);
       target=await api.tabs.create({url:ORIGIN+"/",active:false});
       anchor=target.id;
-      let result=await act(anchor,"play",20);
+      let result=await act(anchor,"play",20,true);
       if(result.retry && last) {
         const live=await api.tabs.get(anchor);
         if(live.incognito || !musicURL(live.url)) return {ok:false,error:"Music tab navigated away"};
         await api.tabs.update(anchor,{url:last});
-        result=await act(anchor,"play",20);
+        result=await act(anchor,"play",20,true);
       }
       if(result.ok) await remember(await api.tabs.get(anchor));
       return result;
