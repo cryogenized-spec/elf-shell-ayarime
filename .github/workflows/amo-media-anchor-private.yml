@@ -1,0 +1,111 @@
+name: Mozilla AMO — private Media Anchor signing
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: amo-private-media-anchor
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 99c187f3d7fdeada09bec623d021de8eb909e328
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.0'
+      - name: Test the approved development source
+        run: npm test
+      - name: Set unique private version on an ephemeral local commit
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ('manifest.json', 'package.json'):
+              p = Path(name)
+              data = json.loads(p.read_text())
+              assert data['version'] == '0.5.6'
+              if name == 'manifest.json':
+                  assert data['browser_specific_settings']['gecko']['id'] == 'elf-shell-ayarime@local.theme'
+                  assert 'media-anchor/background.js' in data['background']['scripts']
+              data['version'] = '0.5.5.9001'
+              p.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
+          PY
+          git add manifest.json package.json
+          git -c user.name='Private signing build' -c user.email='noreply@users.noreply.github.com' commit -m 'Set private Media Anchor signing version'
+      - name: Build and verify exact runtime and source archives
+        run: |
+          python3 scripts/package.py
+          python3 scripts/package.py --verify-only
+          python3 scripts/package_source.py
+          python3 tests/runtime_asset_safety.py
+          npx --yes web-ext@10.8.0 lint --source-dir dist/amo --warnings-as-errors
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-anchor-unsigned-0.5.5.9001
+          path: |
+            dist/ELF-SHELL-Ayarime-v0.5.5.9001-AMO.zip
+            dist/ELF-SHELL-Ayarime-v0.5.5.9001-source.zip
+          if-no-files-found: error
+  sign:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: mozilla-listed
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.14.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: media-anchor-unsigned-0.5.5.9001
+          path: dist
+      - name: Inspect package before signing
+        run: |
+          mkdir -p dist/amo
+          unzip -q dist/ELF-SHELL-Ayarime-v0.5.5.9001-AMO.zip -d dist/amo
+          python3 - <<'PY'
+          import json
+          m=json.load(open('dist/amo/manifest.json'))
+          assert m['version']=='0.5.5.9001'
+          assert m['browser_specific_settings']['gecko']['id']=='elf-shell-ayarime@local.theme'
+          assert 'media-anchor/background.js' in m['background']['scripts']
+          PY
+      - name: Request Mozilla unlisted signature
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [[ -z "${WEB_EXT_API_KEY}" || -z "${WEB_EXT_API_SECRET}" ]]; then
+            echo "::error::Existing Mozilla signing secrets are unavailable to this environment."
+            exit 1
+          fi
+          npx --yes web-ext@10.8.0 sign \
+            --source-dir dist/amo \
+            --channel unlisted \
+            --upload-source-code dist/ELF-SHELL-Ayarime-v0.5.5.9001-source.zip \
+            --artifacts-dir dist/signed \
+            --no-input
+      - name: Check signed XPI artifact
+        run: |
+          python3 - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          files=list(Path('dist/signed').glob('*.xpi'))
+          assert len(files)==1, 'Expected one signed XPI'
+          with zipfile.ZipFile(files[0]) as z:
+              m=json.loads(z.read('manifest.json'))
+              assert m['version']=='0.5.5.9001'
+              assert m['browser_specific_settings']['gecko']['id']=='elf-shell-ayarime@local.theme'
+              assert any(n.startswith('META-INF/') and n.endswith(('.rsa','.RSA','.p7s')) for n in z.namelist()), 'No signature files found'
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-anchor-signed-0.5.5.9001
+          path: dist/signed/*.xpi
+          if-no-files-found: error
+          retention-days: 14
