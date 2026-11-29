@@ -11,7 +11,7 @@ assert.equal(m.browser_specific_settings.gecko.strict_min_version,'142.0');
 assert(m.content_security_policy.extension_pages.includes("script-src 'self'"));
 assert(m.content_security_policy.extension_pages.includes("object-src 'none'"));
 assert.deepEqual(m.permissions.slice().sort(),['search','storage','theme']);
-assert.deepEqual(m.optional_permissions.slice().sort(),['bookmarks','history','nativeMessaging','sessions','tabs']);
+assert.deepEqual(m.optional_permissions.slice().sort(),['bookmarks','history','nativeMessaging','scripting','sessions','tabs']);
 assert.deepEqual(m.optional_host_permissions,['https://*/*']);
 for(const fn of ['LICENSE','ARTWORK_LICENSE.md','PRIVACY.md','RELEASE_CHECKLIST.md','scripts/package.py'])assert(fs.statSync(path.join(root,fn)).size>100);
 for(const fn of ['favicon.ico','background.js','newtab.js','memory.js','feeds.js','telemetry.js','styles.css','newtab.html','assets/ayarime-background.webp','assets/ayarime-quotes.json']) assert(fs.existsSync(path.join(root,fn)),fn+' missing');

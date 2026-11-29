@@ -237,3 +237,6 @@ The old `amo-unlisted.yml` workflow is retired. The new [`amo-listed.yml`](.gith
 ## Next development — ELF//SHELL v0.5.6
 
 Version **0.5.6** is an unreleased development snapshot. It builds on v0.5.5, which was submitted to the public Mozilla Add-ons channel, and introduces a direct **opt-in Official Transmissions** preset in NET FEED. It never pre-subscribes, never grants website permissions itself, and protects partially entered custom feed drafts. See [RELEASE_NOTES_0.5.6.md](RELEASE_NOTES_0.5.6.md). Do not run the public AMO submission workflow for v0.5.6 before the new version is accepted for release.
+
+## Media Anchor (development, opt-in)
+Dedicated YouTube Music playback shortcuts on Linux using a separate native companion. See [installation, permissions and rollback](media-anchor/README.md). The public signed add-on is unchanged until a new release is reviewed and signed.
